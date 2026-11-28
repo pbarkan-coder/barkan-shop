@@ -297,6 +297,7 @@ private fun ProductInfoScreen() {
     var busy by remember { mutableStateOf(false) }
     var product by remember { mutableStateOf<Product?>(null) }
     var notFound by rememberSaveable { mutableStateOf(false) }
+    var typed by rememberSaveable { mutableStateOf("") }
 
     Section("מה המוצר?") {
         Button(
@@ -307,6 +308,14 @@ private fun ProductInfoScreen() {
             "מכוונים את המצלמה למוצר או לתווית: Lens מזהה מה זה, ובלשונית Translate מתרגם את הכתוב לעברית.",
             color = Color.DarkGray, fontSize = 13.sp,
         )
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(
+                value = typed, onValueChange = { typed = it },
+                label = { Text("או הקלד שם מוצר") }, singleLine = true,
+                modifier = Modifier.weight(1f),
+            )
+            Button(onClick = { Search.explain(ctx, typed.trim()) }, enabled = typed.isNotBlank()) { Text("📖 הסבר") }
+        }
         Text("או לפי ברקוד, מהמאגרים הפתוחים:", color = Color.DarkGray, fontSize = 13.sp)
         OutlinedButton(
             onClick = {
@@ -340,13 +349,11 @@ private fun ProductInfoScreen() {
                 Text("במאגר יש רק את שם המוצר.", color = Color.DarkGray)
             }
             Text("מקור: ${p.source}", fontSize = 12.sp, color = Color.Gray)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(
-                    onClick = { Search.translate(ctx, p.title + "\n" + p.details) },
-                    modifier = Modifier.weight(1f),
-                ) { Text("🌐 תרגם לעברית") }
-                OutlinedButton(onClick = { Search.about(ctx, p.title) }, modifier = Modifier.weight(1f)) { Text("🔎 חפש בגוגל") }
-            }
+            Button(onClick = { Search.explain(ctx, p.title) }, modifier = Modifier.fillMaxWidth()) { Text("📖 הסבר בעברית (גוגל)") }
+            OutlinedButton(
+                onClick = { Search.translate(ctx, p.title + "\n" + p.details) },
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text("🌐 תרגם את הפרטים לעברית") }
         }
     } else if (notFound) {
         Section("לא נמצא") {
@@ -361,7 +368,7 @@ private fun ProductInfoScreen() {
                 SelectionContainer { Text(code) }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { Search.translate(ctx, code) }, modifier = Modifier.weight(1f)) { Text("🌐 תרגם") }
-                    OutlinedButton(onClick = { Search.about(ctx, code) }, modifier = Modifier.weight(1f)) { Text("🔎 חפש") }
+                    OutlinedButton(onClick = { Search.explain(ctx, code) }, modifier = Modifier.weight(1f)) { Text("📖 הסבר") }
                 }
             }
         }

@@ -38,7 +38,11 @@ object Scanner {
 object Search {
     fun zap(ctx: Context, query: String) = open(ctx, "https://www.zap.co.il/search.aspx?keyword=${Net.enc(query)}")
     fun google(ctx: Context, query: String) = open(ctx, "https://www.google.com/search?q=${Net.enc("$query מחיר בישראל")}")
-    fun about(ctx: Context, query: String) = open(ctx, "https://www.google.com/search?q=${Net.enc(query)}")
+    fun about(ctx: Context, query: String) = open(ctx, "https://www.google.com/search?hl=iw&q=${Net.enc(query)}")
+
+    /** A Hebrew Google search, so Google's AI overview (when it shows one) is written in Hebrew. */
+    fun explain(ctx: Context, product: String) =
+        open(ctx, "https://www.google.com/search?hl=iw&gl=il&q=${Net.enc("מה זה $product ולמה משתמשים בו")}")
     fun translate(ctx: Context, text: String) =
         open(ctx, "https://translate.google.com/?sl=auto&tl=iw&op=translate&text=${Net.enc(text.take(4000))}")
 
