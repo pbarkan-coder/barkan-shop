@@ -2,7 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <!-- Internet: product lookup in open databases, the daily exchange rate,
-         product explanations from Claude, and update checks on GitHub. -->
+         and update checks on GitHub. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Lets the app hand a verified update to the system installer (the user still confirms) -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
@@ -11,9 +11,6 @@
         <intent>
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="https" />
-        </intent>
-        <intent>
-            <action android:name="android.media.action.IMAGE_CAPTURE" />
         </intent>
     </queries>
 

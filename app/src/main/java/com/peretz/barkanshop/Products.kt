@@ -27,7 +27,7 @@ object Products {
      */
     fun lookup(code: String): Product? {
         if (!isBarcode(code)) return null
-        val fields = "product_name,product_name_he,product_name_en,generic_name,brands,quantity,categories,ingredients_text,countries"
+        val fields = "product_name,product_name_he,product_name_en,generic_name,generic_name_en,brands,quantity,categories,ingredients_text,ingredients_text_en,allergens_tags,labels,countries"
         for ((host, label) in listOf(
             "world.openfoodfacts.org" to "Open Food Facts",
             "world.openbeautyfacts.org" to "Open Beauty Facts",
@@ -45,7 +45,7 @@ object Products {
                 code = code,
                 name = title,
                 brand = item.optString("brand").trim(),
-                details = listOf(item.optString("category"), item.optString("description").take(600))
+                details = listOf(item.optString("category").takeIf { it.isNotBlank() }?.let { "קטגוריה: $it" }.orEmpty(), item.optString("description").take(600).takeIf { it.isNotBlank() }?.let { "תיאור: $it" }.orEmpty())
                     .filter { it.isNotBlank() }.joinToString("\n"),
                 source = "UPCitemdb",
             )
@@ -58,9 +58,13 @@ object Products {
         val name = listOf("product_name_he", "product_name", "product_name_en", "generic_name")
             .map { p.optString(it).trim() }.firstOrNull { it.isNotEmpty() } ?: return null
         val details = listOfNotNull(
-            p.optString("categories").takeIf { it.isNotBlank() }?.let { "Categories: ${it.take(300)}" },
-            p.optString("ingredients_text").takeIf { it.isNotBlank() }?.let { "Ingredients: ${it.take(800)}" },
-            p.optString("countries").takeIf { it.isNotBlank() }?.let { "Sold in: ${it.take(200)}" },
+            p.optString("categories").takeIf { it.isNotBlank() }?.let { "קטגוריות: ${it.take(300)}" },
+            p.optString("generic_name_en").ifBlank { p.optString("generic_name") }.takeIf { it.isNotBlank() }?.let { "תיאור: ${it.take(300)}" },
+            p.optString("ingredients_text_en").ifBlank { p.optString("ingredients_text") }.takeIf { it.isNotBlank() }?.let { "רכיבים: ${it.take(1500)}" },
+            p.optJSONArray("allergens_tags")?.let { a -> (0 until a.length()).map { a.optString(it).substringAfter(':') } }
+                ?.filter { it.isNotBlank() }?.takeIf { it.isNotEmpty() }?.let { "אלרגנים: ${it.joinToString(", ")}" },
+            p.optString("labels").takeIf { it.isNotBlank() }?.let { "תוויות: ${it.take(300)}" },
+            p.optString("countries").takeIf { it.isNotBlank() }?.let { "נמכר ב: ${it.take(200)}" },
         ).joinToString("\n")
         return Product(
             code = code,

@@ -12,10 +12,9 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val store = Store(applicationContext)
         val rates = Rates(applicationContext)
-        val secrets = Secrets(applicationContext)
         setContent {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                App(store, rates, secrets)
+                App(store, rates)
             }
         }
     }

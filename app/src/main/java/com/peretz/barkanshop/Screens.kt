@@ -1,8 +1,6 @@
 package com.peretz.barkanshop
 
 import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,7 +33,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -52,7 +49,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
@@ -70,7 +66,7 @@ private fun parsePrice(s: String): Double? = s.trim().replace(',', '.').toDouble
 private fun money(v: Double): String = String.format(Locale.US, "%,.2f", v)
 
 @Composable
-fun App(store: Store, rates: Rates, secrets: Secrets) {
+fun App(store: Store, rates: Rates) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var ratesVersion by remember { mutableIntStateOf(0) }
 
@@ -101,8 +97,8 @@ fun App(store: Store, rates: Rates, secrets: Secrets) {
                 // ratesVersion is read so screens redraw once fresh rates arrive
                 if (ratesVersion >= 0) when (tab) {
                     0 -> CompareScreen(store, rates)
-                    1 -> ExplainScreen(secrets, onOpenSettings = { tab = 2 })
-                    else -> SettingsScreen(store, rates, secrets, onRatesChanged = { ratesVersion++ })
+                    1 -> ProductInfoScreen()
+                    else -> SettingsScreen(store, rates, onRatesChanged = { ratesVersion++ })
                 }
             }
         }
@@ -265,96 +261,69 @@ private fun Verdict(abroadIls: Double, israelIls: Double, small: Boolean = false
 // ---------- Screen 2: what is this product? ----------
 
 @Composable
-private fun ExplainScreen(secrets: Secrets, onOpenSettings: () -> Unit) {
+private fun ProductInfoScreen() {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var code by rememberSaveable { mutableStateOf("") }
-    var productLine by rememberSaveable { mutableStateOf("") }
-    var answer by rememberSaveable { mutableStateOf("") }
-    var error by rememberSaveable { mutableStateOf("") }
-    var busy by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
     var product by remember { mutableStateOf<Product?>(null) }
-    var photoUri by remember { mutableStateOf<android.net.Uri?>(null) }
-
-    fun ask(jpeg: ByteArray?) {
-        val key = secrets.apiKey
-        if (key.isEmpty()) {
-            error = "צריך להזין מפתח Claude במסך ההגדרות."
-            return
-        }
-        busy = "Claude כותב הסבר..."
-        error = ""
-        scope.launch {
-            try {
-                answer = withContext(Dispatchers.IO) { Explain.run(key, code, product, jpeg) }
-            } catch (e: Explain.ExplainError) {
-                error = e.message ?: "שגיאה"
-            } catch (e: Exception) {
-                error = "שגיאה: ${e.message ?: e.javaClass.simpleName}"
-            } finally {
-                busy = ""
-            }
-        }
-    }
-
-    val takePhoto = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
-        val uri = photoUri
-        if (ok && uri != null) {
-            val jpeg = Photos.jpeg(ctx, uri)
-            if (jpeg == null) error = "לא הצלחתי לקרוא את התמונה." else ask(jpeg)
-        }
-    }
+    var notFound by rememberSaveable { mutableStateOf(false) }
 
     Section("מה המוצר?") {
-        Text("סורקים את הברקוד, ו-Claude מסביר בעברית מה זה. אם המוצר לא מזוהה, מצלמים את חזית האריזה.", color = Color.DarkGray, fontSize = 14.sp)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(
-                onClick = {
-                    scope.launch {
-                        when (val r = Scanner.scan(ctx)) {
-                            is Scanner.Result.Code -> {
-                                code = r.value; answer = ""; error = ""
-                                busy = "מזהה מוצר..."
-                                product = withContext(Dispatchers.IO) { Products.lookup(r.value) }
-                                busy = ""
-                                productLine = product?.title ?: if (Products.isBarcode(r.value)) "לא נמצא במאגרים" else r.value.take(200)
-                                if (product != null || !Products.isBarcode(r.value)) ask(null)
-                                else error = "המוצר לא נמצא במאגרים. צלם את חזית האריזה כדי ש-Claude יזהה."
-                            }
-                            is Scanner.Result.Failed -> error = r.message
-                            Scanner.Result.Cancelled -> {}
+        Text("סורקים את הברקוד ומקבלים את מה שהמאגרים הפתוחים יודעים על המוצר.", color = Color.DarkGray, fontSize = 14.sp)
+        Button(
+            onClick = {
+                scope.launch {
+                    when (val r = Scanner.scan(ctx)) {
+                        is Scanner.Result.Code -> {
+                            code = r.value; product = null; notFound = false
+                            busy = true
+                            product = withContext(Dispatchers.IO) { Products.lookup(r.value) }
+                            busy = false
+                            notFound = product == null
                         }
+                        is Scanner.Result.Failed -> Toast.makeText(ctx, r.message, Toast.LENGTH_SHORT).show()
+                        Scanner.Result.Cancelled -> {}
                     }
-                },
-                enabled = busy.isEmpty(),
-                modifier = Modifier.weight(1f),
-            ) { Text("📷 סרוק") }
-            OutlinedButton(
-                onClick = {
-                    val uri = Photos.newUri(ctx)
-                    photoUri = uri
-                    takePhoto.launch(uri)
-                },
-                enabled = busy.isEmpty(),
-                modifier = Modifier.weight(1f),
-            ) { Text("🖼️ צלם מוצר") }
-        }
+                }
+            },
+            enabled = !busy,
+            modifier = Modifier.fillMaxWidth(),
+        ) { Text(if (busy) "מחפש..." else "📷 סרוק ברקוד / QR") }
         if (code.isNotEmpty()) Text("קוד: $code", fontSize = 12.sp, color = Color.Gray)
-        if (productLine.isNotEmpty()) Text(productLine, fontWeight = FontWeight.Medium)
-        if (busy.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-            Text(busy)
-        }
-        if (error.isNotEmpty()) {
-            Text(error, color = Red)
-            if (!secrets.hasApiKey) TextButton(onClick = onOpenSettings) { Text("למסך ההגדרות") }
-        }
+        if (busy) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
     }
 
-    if (answer.isNotEmpty()) {
-        Section("הסבר") {
-            SelectionContainer { Text(answer, fontSize = 16.sp, lineHeight = 24.sp) }
-            Text("נכתב על ידי Claude. מידע על רכיבים, אלרגנים וכשרות כדאי לבדוק גם על האריזה.", fontSize = 12.sp, color = Color.Gray)
+    val p = product
+    if (p != null) {
+        Section(p.title) {
+            if (p.details.isNotBlank()) {
+                SelectionContainer { Text(p.details, fontSize = 15.sp, lineHeight = 22.sp) }
+            } else {
+                Text("במאגר יש רק את שם המוצר.", color = Color.DarkGray)
+            }
+            Text("מקור: ${p.source}", fontSize = 12.sp, color = Color.Gray)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(
+                    onClick = { Search.translate(ctx, p.title + "\n" + p.details) },
+                    modifier = Modifier.weight(1f),
+                ) { Text("🌐 תרגם לעברית") }
+                OutlinedButton(onClick = { Search.about(ctx, p.title) }, modifier = Modifier.weight(1f)) { Text("🔎 חפש בגוגל") }
+            }
+        }
+    } else if (notFound) {
+        Section("לא נמצא") {
+            if (Products.isBarcode(code)) {
+                Text("הברקוד לא נמצא במאגרים הפתוחים.", color = Color.DarkGray)
+                OutlinedButton(onClick = { Search.about(ctx, code) }) { Text("🔎 חפש את הברקוד בגוגל") }
+            } else {
+                Text("זה לא ברקוד של מוצר. התוכן שנסרק:", color = Color.DarkGray)
+                SelectionContainer { Text(code) }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { Search.translate(ctx, code) }, modifier = Modifier.weight(1f)) { Text("🌐 תרגם") }
+                    OutlinedButton(onClick = { Search.about(ctx, code) }, modifier = Modifier.weight(1f)) { Text("🔎 חפש") }
+                }
+            }
         }
     }
 }
@@ -362,11 +331,9 @@ private fun ExplainScreen(secrets: Secrets, onOpenSettings: () -> Unit) {
 // ---------- Settings ----------
 
 @Composable
-private fun SettingsScreen(store: Store, rates: Rates, secrets: Secrets, onRatesChanged: () -> Unit) {
+private fun SettingsScreen(store: Store, rates: Rates, onRatesChanged: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    var keyInput by remember { mutableStateOf("") }
-    var hasKey by remember { mutableStateOf(secrets.hasApiKey) }
     var refreshing by remember { mutableStateOf(false) }
 
     Section("מטבע מקומי") {
@@ -394,34 +361,6 @@ private fun SettingsScreen(store: Store, rates: Rates, secrets: Secrets, onRates
         ) { Text(if (refreshing) "מוריד..." else "רענן שערים") }
     }
 
-    Section("מפתח Claude") {
-        Text(
-            if (hasKey) "✓ מפתח שמור בטלפון (מוצפן)." else "צריך מפתח API של Anthropic כדי לקבל הסברים על מוצרים.",
-            color = if (hasKey) Green else Color.DarkGray,
-        )
-        OutlinedTextField(
-            value = keyInput, onValueChange = { keyInput = it },
-            label = { Text(if (hasKey) "מפתח חדש (להחלפה)" else "הדבק כאן את המפתח") },
-            singleLine = true, visualTransformation = PasswordVisualTransformation(),
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(
-                onClick = {
-                    secrets.apiKey = keyInput
-                    keyInput = ""
-                    hasKey = secrets.hasApiKey
-                    Toast.makeText(ctx, "המפתח נשמר", Toast.LENGTH_SHORT).show()
-                },
-                enabled = keyInput.isNotBlank(),
-            ) { Text("שמור") }
-            if (hasKey) OutlinedButton(onClick = { secrets.apiKey = ""; hasKey = false }) { Text("מחק מפתח") }
-        }
-        Text(
-            "המפתח נשמר רק בטלפון הזה ונשלח רק ל-Anthropic. כל הסבר עולה כמה סנטים, וכדאי להגדיר מגבלת הוצאה בחשבון Anthropic.",
-            fontSize = 12.sp, color = Color.Gray,
-        )
-    }
 }
 
 /** Shown only when GitHub has a newer, properly signed version. */
