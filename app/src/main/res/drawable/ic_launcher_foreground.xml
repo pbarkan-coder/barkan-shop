@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Barcode bars -->
+    <path android:fillColor="#FFFFFF" android:pathData="M32,34h4v40h-4zM40,34h2v40h-2zM46,34h6v40h-6zM56,34h2v40h-2zM62,34h4v40h-4zM70,34h2v40h-2zM74,34h2v40h-2z" />
+</vector>
