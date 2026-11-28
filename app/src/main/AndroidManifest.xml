@@ -8,6 +8,9 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <queries>
+        <!-- Google Lens, for identifying products from the camera -->
+        <package android:name="com.google.android.googlequicksearchbox" />
+        <package android:name="com.google.ar.lens" />
         <intent>
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="https" />

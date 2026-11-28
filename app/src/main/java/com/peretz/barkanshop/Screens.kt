@@ -270,8 +270,16 @@ private fun ProductInfoScreen() {
     var notFound by rememberSaveable { mutableStateOf(false) }
 
     Section("מה המוצר?") {
-        Text("סורקים את הברקוד ומקבלים את מה שהמאגרים הפתוחים יודעים על המוצר.", color = Color.DarkGray, fontSize = 14.sp)
         Button(
+            onClick = { Search.lens(ctx) },
+            modifier = Modifier.fillMaxWidth(),
+        ) { Text("🔍 זהה בצילום (Google Lens)") }
+        Text(
+            "מכוונים את המצלמה למוצר או לתווית: Lens מזהה מה זה, ובלשונית Translate מתרגם את הכתוב לעברית.",
+            color = Color.DarkGray, fontSize = 13.sp,
+        )
+        Text("או לפי ברקוד, מהמאגרים הפתוחים:", color = Color.DarkGray, fontSize = 13.sp)
+        OutlinedButton(
             onClick = {
                 scope.launch {
                     when (val r = Scanner.scan(ctx)) {
@@ -314,8 +322,11 @@ private fun ProductInfoScreen() {
     } else if (notFound) {
         Section("לא נמצא") {
             if (Products.isBarcode(code)) {
-                Text("הברקוד לא נמצא במאגרים הפתוחים.", color = Color.DarkGray)
-                OutlinedButton(onClick = { Search.about(ctx, code) }) { Text("🔎 חפש את הברקוד בגוגל") }
+                Text("הברקוד לא נמצא במאגרים הפתוחים. נסה לזהות בצילום, או לחפש את מספר הברקוד:", color = Color.DarkGray)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { Search.lens(ctx) }, modifier = Modifier.weight(1f)) { Text("🔍 Google Lens") }
+                    OutlinedButton(onClick = { Search.about(ctx, code) }, modifier = Modifier.weight(1f)) { Text("🔎 חפש ברקוד") }
+                }
             } else {
                 Text("זה לא ברקוד של מוצר. התוכן שנסרק:", color = Color.DarkGray)
                 SelectionContainer { Text(code) }

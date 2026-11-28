@@ -42,6 +42,27 @@ object Search {
     fun translate(ctx: Context, text: String) =
         open(ctx, "https://translate.google.com/?sl=auto&tl=iw&op=translate&text=${Net.enc(text.take(4000))}")
 
+    /**
+     * Opens Google Lens on the camera, to identify a product and translate its label.
+     * Tries the Google app, then the stand-alone Lens app, then the Lens web page.
+     */
+    fun lens(ctx: Context) {
+        val attempts = listOf(
+            Intent(Intent.ACTION_VIEW, Uri.parse("googleapp://lens")).setPackage("com.google.android.googlequicksearchbox"),
+            ctx.packageManager.getLaunchIntentForPackage("com.google.ar.lens"),
+        )
+        for (intent in attempts) {
+            if (intent == null) continue
+            try {
+                ctx.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                return
+            } catch (e: Exception) {
+                // try the next way
+            }
+        }
+        open(ctx, "https://lens.google.com/")
+    }
+
     private fun open(ctx: Context, url: String) {
         try {
             ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
