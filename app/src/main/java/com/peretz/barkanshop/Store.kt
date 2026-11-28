@@ -22,6 +22,32 @@ class Store(context: Context) {
     private val prefs = context.getSharedPreferences("barkan_shop", Context.MODE_PRIVATE)
 
     val currency = mutableStateOf(prefs.getString("currency", "EUR") ?: "EUR")
+
+    /** Chosen country code, or "" to follow the mobile network. */
+    val countryChoice = mutableStateOf(prefs.getString("country", "") ?: "")
+
+    /** The country in use: the chosen one, else the one detected last. */
+    val country = mutableStateOf(prefs.getString("country", "")?.ifBlank { null } ?: prefs.getString("detected", "") ?: "")
+
+    /** Sets a country by hand ("" = automatic) and switches to its currency. */
+    fun chooseCountry(code: String, detected: String?) {
+        countryChoice.value = code
+        prefs.edit().putString("country", code).apply()
+        applyCountry(code.ifBlank { detected.orEmpty() })
+    }
+
+    /** Called on start with the network's country; only acts in automatic mode. */
+    fun onDetected(detected: String?) {
+        if (detected.isNullOrBlank()) return
+        prefs.edit().putString("detected", detected).apply()
+        if (countryChoice.value.isBlank() && detected != country.value) applyCountry(detected)
+    }
+
+    private fun applyCountry(code: String) {
+        country.value = code
+        // At home, keep the last foreign currency rather than switching to shekels
+        if (code.isNotBlank() && code != "IL") Country.currency(code)?.let { setCurrency(it) }
+    }
     val history = mutableStateListOf<Check>().apply { addAll(load()) }
 
     fun setCurrency(c: String) {

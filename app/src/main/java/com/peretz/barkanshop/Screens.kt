@@ -70,7 +70,9 @@ fun App(store: Store, rates: Rates) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var ratesVersion by remember { mutableIntStateOf(0) }
 
+    val ctx = LocalContext.current
     LaunchedEffect(Unit) {
+        store.onDetected(Country.detect(ctx))
         withContext(Dispatchers.IO) { rates.refreshIfNeeded() }
         ratesVersion++
     }
@@ -128,6 +130,29 @@ private fun CurrencyPicker(store: Store, rates: Rates) {
     }
 }
 
+@Composable
+private fun CountryPicker(store: Store) {
+    val ctx = LocalContext.current
+    var open by remember { mutableStateOf(false) }
+    val choice = store.countryChoice.value
+    Box {
+        OutlinedButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth()) {
+            Text(if (choice.isBlank()) "אוטומטי" + (store.country.value.takeIf { it.isNotBlank() }?.let { " · ${Country.name(it)}" } ?: "") else Country.name(choice))
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(text = { Text("אוטומטי (לפי הרשת)") }, onClick = {
+                store.chooseCountry("", Country.detect(ctx)); open = false
+            })
+            Country.all.forEach { c ->
+                DropdownMenuItem(
+                    text = { Text("${Country.name(c)} · ${Country.currency(c)}") },
+                    onClick = { store.chooseCountry(c, null); open = false },
+                )
+            }
+        }
+    }
+}
+
 // ---------- Screen 1: price comparison ----------
 
 @Composable
@@ -146,6 +171,10 @@ private fun CompareScreen(store: Store, rates: Rates) {
     val ils = localPrice?.let { rates.toIls(it, cur) }
     val israelPrice = parsePrice(israel)
 
+    val here = store.country.value
+    if (here.isNotBlank() && here != "IL") {
+        Text("📍 ${Country.name(here)} · ${store.currency.value}", color = Purple, fontWeight = FontWeight.Medium)
+    }
     Section("סריקת מוצר") {
         Button(
             onClick = {
@@ -347,9 +376,20 @@ private fun SettingsScreen(store: Store, rates: Rates, onRatesChanged: () -> Uni
     val scope = rememberCoroutineScope()
     var refreshing by remember { mutableStateOf(false) }
 
+    Section("מדינה") {
+        CountryPicker(store)
+        val detected = remember { Country.detect(ctx) }
+        Text(
+            if (store.countryChoice.value.isBlank())
+                "אוטומטי: לפי הרשת הסלולרית" + (detected?.let { " (עכשיו: ${Country.name(it)})" } ?: " (לא זוהתה רשת)")
+            else "נבחר ידנית. בחר \"אוטומטי\" כדי לחזור לזיהוי לפי הרשת.",
+            fontSize = 12.sp, color = Color.Gray,
+        )
+    }
+
     Section("מטבע מקומי") {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("המטבע במדינה שבה אתה נמצא:")
+            Text("המטבע נקבע לפי המדינה, ואפשר לשנות:")
             CurrencyPicker(store, rates)
         }
         val rate = rates.rates[store.currency.value]
