@@ -1,6 +1,8 @@
 package com.peretz.barkanshop
 
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -297,25 +299,31 @@ private fun ProductInfoScreen() {
     var busy by remember { mutableStateOf(false) }
     var product by remember { mutableStateOf<Product?>(null) }
     var notFound by rememberSaveable { mutableStateOf(false) }
-    var typed by rememberSaveable { mutableStateOf("") }
+
+    var photoUri by remember { mutableStateOf<android.net.Uri?>(null) }
+    val takePhoto = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+        val uri = photoUri
+        if (ok && uri != null) {
+            Search.lensPhoto(ctx, uri)
+            Toast.makeText(ctx, "ב-Lens: לחץ \"הוסף לחיפוש\" והדבק את השאלה (כבר הועתקה)", Toast.LENGTH_LONG).show()
+        }
+    }
 
     Section("מה המוצר?") {
         Button(
-            onClick = { Search.lens(ctx) },
+            onClick = {
+                val uri = Photos.newUri(ctx)
+                photoUri = uri
+                takePhoto.launch(uri)
+            },
             modifier = Modifier.fillMaxWidth(),
-        ) { Text("🔍 זהה בצילום (Google Lens)") }
+        ) { Text("📷 צלם את פני המוצר") }
         Text(
-            "מכוונים את המצלמה למוצר או לתווית: Lens מזהה מה זה, ובלשונית Translate מתרגם את הכתוב לעברית.",
+            "התמונה נשלחת ל-Google Lens. כדי לקבל הסבר בעברית, לוחצים שם על \"הוסף לחיפוש\" ומדביקים את השאלה, שהאפליקציה כבר העתיקה:",
             color = Color.DarkGray, fontSize = 13.sp,
         )
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(
-                value = typed, onValueChange = { typed = it },
-                label = { Text("או הקלד שם מוצר") }, singleLine = true,
-                modifier = Modifier.weight(1f),
-            )
-            Button(onClick = { Search.explain(ctx, typed.trim()) }, enabled = typed.isNotBlank()) { Text("📖 הסבר") }
-        }
+        Text("\"${Search.LENS_QUESTION}\"", color = Purple, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+        OutlinedButton(onClick = { Search.lens(ctx) }, modifier = Modifier.fillMaxWidth()) { Text("🔍 Lens חי על המצלמה (גם לתרגום תוויות)") }
         Text("או לפי ברקוד, מהמאגרים הפתוחים:", color = Color.DarkGray, fontSize = 13.sp)
         OutlinedButton(
             onClick = {

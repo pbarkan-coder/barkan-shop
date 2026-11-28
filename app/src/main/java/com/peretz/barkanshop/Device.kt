@@ -34,6 +34,16 @@ object Scanner {
     }
 }
 
+/** A cache file for a photo of the product, shared with the camera app and then with Google Lens. */
+object Photos {
+    fun newUri(ctx: Context): Uri {
+        val dir = java.io.File(ctx.cacheDir, "camera").apply { mkdirs() }
+        dir.listFiles()?.forEach { it.delete() }
+        val file = java.io.File(dir, "product-${System.currentTimeMillis()}.jpg")
+        return androidx.core.content.FileProvider.getUriForFile(ctx, "${ctx.packageName}.updates", file)
+    }
+}
+
 /** Opens price searches for Israel. */
 object Search {
     fun zap(ctx: Context, query: String) = open(ctx, "https://www.zap.co.il/search.aspx?keyword=${Net.enc(query)}")
@@ -65,6 +75,35 @@ object Search {
             }
         }
         open(ctx, "https://lens.google.com/")
+    }
+
+    /** The question to paste into Lens, so its answer comes in Hebrew. */
+    const val LENS_QUESTION = "מה זה ולמה משתמשים בזה? תשובה בעברית"
+
+    /**
+     * Sends a photo to Google Lens (through the Google app's "search image"). The Hebrew
+     * question is put on the clipboard first, to paste into Lens's "add to your search" box.
+     */
+    fun lensPhoto(ctx: Context, photo: Uri) {
+        val clip = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+        clip.setPrimaryClip(android.content.ClipData.newPlainText("שאלה", LENS_QUESTION))
+        val send = Intent(Intent.ACTION_SEND)
+            .setType("image/jpeg")
+            .putExtra(Intent.EXTRA_STREAM, photo)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        for (pkg in listOf("com.google.android.googlequicksearchbox", "com.google.ar.lens")) {
+            try {
+                ctx.startActivity(Intent(send).setPackage(pkg))
+                return
+            } catch (e: Exception) {
+                // try the next app
+            }
+        }
+        try {
+            ctx.startActivity(Intent.createChooser(send, "חפש את התמונה עם").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (e: Exception) {
+            Toast.makeText(ctx, "לא נמצאה אפליקציה לחיפוש תמונה", Toast.LENGTH_SHORT).show()
+        }
     }
 
     private fun open(ctx: Context, url: String) {
