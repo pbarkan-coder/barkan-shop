@@ -190,10 +190,11 @@ private fun CompareScreen(store: Store, rates: Rates) {
                             busy = false
                             if (p != null) {
                                 name = p.title; source = p.source
-                            } else if (!Products.isBarcode(r.value)) {
-                                name = r.value.take(120)
+                            } else if (r.value.startsWith("http")) {
+                                name = ""
+                                Toast.makeText(ctx, "זה קישור, לא ברקוד מוצר. הקלד את שם המוצר.", Toast.LENGTH_LONG).show()
                             } else {
-                                Toast.makeText(ctx, "המוצר לא נמצא במאגרים. הקלד את שמו.", Toast.LENGTH_LONG).show()
+                                Toast.makeText(ctx, "המוצר לא נמצא במאגרים. אפשר לחפש את הקוד בגוגל או להקליד שם.", Toast.LENGTH_LONG).show()
                             }
                         }
                         is Scanner.Result.Failed -> Toast.makeText(ctx, r.message, Toast.LENGTH_SHORT).show()
@@ -206,6 +207,11 @@ private fun CompareScreen(store: Store, rates: Rates) {
         ) { Text(if (busy) "מזהה מוצר..." else "📷 סרוק ברקוד / QR") }
 
         if (code.isNotEmpty()) Text("קוד: $code", fontSize = 12.sp, color = Color.Gray)
+        if (code.isNotEmpty() && source.isEmpty()) {
+            OutlinedButton(onClick = { Search.about(ctx, Products.searchText(code)) }, modifier = Modifier.fillMaxWidth()) {
+                Text("🔎 חפש את הקוד בגוגל (${Products.searchText(code).take(20)})")
+            }
+        }
         OutlinedTextField(
             value = name, onValueChange = { name = it },
             label = { Text("שם המוצר") }, modifier = Modifier.fillMaxWidth(),
@@ -364,21 +370,19 @@ private fun ProductInfoScreen() {
             ) { Text("🌐 תרגם את הפרטים לעברית") }
         }
     } else if (notFound) {
-        Section("לא נמצא") {
-            if (Products.isBarcode(code)) {
-                Text("הברקוד לא נמצא במאגרים הפתוחים. נסה לזהות בצילום, או לחפש את מספר הברקוד:", color = Color.DarkGray)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { Search.lens(ctx) }, modifier = Modifier.weight(1f)) { Text("🔍 Google Lens") }
-                    OutlinedButton(onClick = { Search.about(ctx, code) }, modifier = Modifier.weight(1f)) { Text("🔎 חפש ברקוד") }
-                }
-            } else {
-                Text("זה לא ברקוד של מוצר. התוכן שנסרק:", color = Color.DarkGray)
-                SelectionContainer { Text(code) }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { Search.translate(ctx, code) }, modifier = Modifier.weight(1f)) { Text("🌐 תרגם") }
-                    OutlinedButton(onClick = { Search.explain(ctx, code) }, modifier = Modifier.weight(1f)) { Text("📖 הסבר") }
-                }
+        Section("לא נמצא במאגרים") {
+            val q = Products.searchText(code)
+            Text(
+                if (Products.gtin(code) != null) "הברקוד לא נמצא במאגרים הפתוחים."
+                else "זה קוד פנימי של החנות או קוד שאינו ברקוד מוצר (למשל תווית של רשת אופנה). חיפוש שלו בגוגל מוביל בדרך כלל לדף המוצר.",
+                color = Color.DarkGray,
+            )
+            Text("נחפש: $q", fontSize = 13.sp, color = Purple)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { Search.about(ctx, q) }, modifier = Modifier.weight(1f)) { Text("🔎 חפש בגוגל") }
+                OutlinedButton(onClick = { Search.lens(ctx) }, modifier = Modifier.weight(1f)) { Text("🔍 Lens") }
             }
+            if (!q.startsWith("http")) OutlinedButton(onClick = { Search.explain(ctx, q) }, modifier = Modifier.fillMaxWidth()) { Text("📖 הסבר בעברית") }
         }
     }
 }

@@ -17,16 +17,40 @@ data class Product(
 
 object Products {
     private val digits = Regex("""\d{8,14}""")
+    private val digitalLink = Regex("""/01/(\d{14})""")
+    private val longDigits = Regex("""\d{7,}""")
 
     /** True when the scanned value looks like a retail barcode (EAN/UPC). */
     fun isBarcode(value: String) = digits.matches(value.trim())
 
     /**
+     * The retail barcode inside a scanned code, if there is one: a plain EAN/UPC,
+     * a GS1 Data Matrix / QR element string ("01" + 14 digits), or a GS1 Digital Link URL.
+     */
+    fun gtin(raw: String): String? {
+        val v = raw.trim().removePrefix("]d2").removePrefix("]Q3").removePrefix("]C1").replace("\u001d", "")
+        val g14 = digitalLink.find(v)?.groupValues?.get(1)
+            ?: Regex("""^01(\d{14})""").find(v)?.groupValues?.get(1)
+        if (g14 != null) return if (g14.startsWith("0")) g14.substring(1) else g14
+        return v.takeIf { isBarcode(it) }
+    }
+
+    /** What to type into a web search for a code that no database knows, e.g. a shop's own article number. */
+    fun searchText(raw: String): String {
+        val v = raw.trim()
+        gtin(v)?.let { return it }
+        if (v.startsWith("http")) return v
+        val nums = longDigits.findAll(v.replace(" ", "")).map { it.value }.toList()
+        // Fashion chains (H&M, Zara...) print a 10-digit article+colour number; searching it finds the product page
+        return nums.firstOrNull()?.take(10) ?: v.take(60)
+    }
+
+    /**
      * Looks the barcode up in Open Food / Beauty / Products Facts, then UPCitemdb.
      * Returns null when nothing is found. Call off the main thread.
      */
-    fun lookup(code: String): Product? {
-        if (!isBarcode(code)) return null
+    fun lookup(scanned: String): Product? {
+        val code = gtin(scanned) ?: return null
         val fields = "product_name,product_name_he,product_name_en,generic_name,generic_name_en,brands,quantity,categories,ingredients_text,ingredients_text_en,allergens_tags,labels,countries"
         for ((host, label) in listOf(
             "world.openfoodfacts.org" to "Open Food Facts",
