@@ -443,8 +443,18 @@ private fun UpdateBanner() {
     var info by remember { mutableStateOf<Updater.Info?>(null) }
     var busy by remember { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) {
-        info = withContext(Dispatchers.IO) { runCatching { Updater.check() }.getOrNull() }
+    // Check again every time the app comes back to the screen, not only on a cold start
+    val owner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    var resumes by remember { mutableStateOf(0) }
+    androidx.compose.runtime.DisposableEffect(owner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) resumes++
+        }
+        owner.lifecycle.addObserver(observer)
+        onDispose { owner.lifecycle.removeObserver(observer) }
+    }
+    LaunchedEffect(resumes) {
+        if (!busy) info = withContext(Dispatchers.IO) { runCatching { Updater.check() }.getOrNull() }
     }
 
     val u = info ?: return
