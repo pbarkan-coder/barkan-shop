@@ -431,6 +431,8 @@ private fun SettingsScreen(store: Store, rates: Rates, onRatesChanged: () -> Uni
         ) { Text(if (refreshing) "מוריד..." else "רענן שערים") }
     }
 
+
+    Text("Barkan Shop · גרסה ${BuildConfig.VERSION_NAME}", fontSize = 12.sp, color = Color.Gray, modifier = Modifier.fillMaxWidth())
 }
 
 /** Shown only when GitHub has a newer, properly signed version. */
